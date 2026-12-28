@@ -11,49 +11,48 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
  * HyperQS: HyperOS-style Quick Settings for com.android.systemui.
- * Class, method and field names were read from the uploaded SystemUI build.
- * Numeric values (spacing, slider scale) are placeholders to tune on the device.
+ * Class and method names were read from the uploaded SystemUI build.
+ * Each change is isolated: one failing change does not stop the others.
  * NOT yet tested on a device.
  */
 public class QsHook implements IXposedHookLoadPackage {
 
     private static final String TAG = "HyperQS: ";
-    private static final int COLUMNS = 4;
-    // Reference: circle 67dp, column pitch 84dp, row pitch 116dp (circle plus label).
-    // Circle size is set by the layout; these are kept for the record and the next pass.
+
     // Measured from the HyperOS reference, screen width 387dp.
-    // Gap between tiles is 14dp, so each cell gets half of it on each side.
-    private static final float CELL_MARGIN_H_DP = 7f;
+    private static final int COLUMNS = 4;
+    private static final float CELL_MARGIN_H_DP = 7f;   // half of the 14dp tile gap
     private static final float CELL_MARGIN_V_DP = 7f;
-    private static final int TOP_ROW_COLUMNS = 2;     // half-width top toggles
-    // Reference: sliders are 70dp wide, 155dp tall. Scale is still a placeholder; tune on the device.
-    private static final float SLIDER_SCALE = 1.6f;
+    private static final int TOP_ROW_COLUMNS = 2;       // half-width Wi-Fi and Mobile data
+    private static final float SLIDER_SCALE = 1.6f;     // placeholder, tune on the device
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpp) {
         if (!"com.android.systemui".equals(lpp.packageName)) return;
-        ClassLoader cl = lpp.classLoader;
+        XposedBridge.log(TAG + "loaded into System UI");
 
+        ClassLoader cl = lpp.classLoader;
         hookTileLayoutGrid(cl);
         hookUnfixedCircles(cl);
         hookBrightnessSlider(cl);
         hookTopRow(cl);
     }
 
-    /**
-     * Top toggles (Wi-Fi, Mobile data): QuickQSPanel builds its tile layout with setMaxColumns(4).
-     * Two columns gives the half-width cards in the HyperOS reference.
-     * Verified from the SystemUI bytecode: QuickQSPanel.getOrCreateTileLayout calls setMaxColumns(4).
-     */
+    /** Top toggles (Wi-Fi, Mobile data): two columns, so each card is half width. */
     private void hookTopRow(ClassLoader cl) {
         try {
             Class<?> qqs = XposedHelpers.findClass("com.android.systemui.qs.QuickQSPanel", cl);
             XposedHelpers.findAndHookMethod(qqs, "getOrCreateTileLayout", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
-                    Object layout = p.getResult();
-                    if (layout != null) {
-                        XposedHelpers.callMethod(layout, "setMaxColumns", TOP_ROW_COLUMNS);
+                    try {
+                        Object layout = p.getResult();
+                        if (layout != null) {
+                            XposedHelpers.callMethod(layout, "setMaxColumns", TOP_ROW_COLUMNS);
+                            XposedBridge.log(TAG + "top row hook ran");
+                        }
+                    } catch (Throwable t) {
+                        XposedBridge.log(TAG + "top row apply failed: " + t);
                     }
                 }
             });
@@ -62,21 +61,30 @@ public class QsHook implements IXposedHookLoadPackage {
         }
     }
 
-    /** 4-column grid and cell spacing for the unfixed (icon) tile layout. */
+    /** Four-column grid plus cell spacing for the unfixed (icon) tile layout. */
     private void hookTileLayoutGrid(ClassLoader cl) {
         try {
             Class<?> layout = XposedHelpers.findClass("com.android.systemui.qs.ModernUnfixedTileLayout", cl);
             XposedHelpers.findAndHookMethod(layout, "updateColumns", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
-                    // Fields live on the TileLayout superclass; setIntField searches the hierarchy.
-                    XposedHelpers.setIntField(p.thisObject, "mColumns", COLUMNS);
                     View v = (View) p.thisObject;
-                    float density = v.getResources().getDisplayMetrics().density;
-                    XposedHelpers.setIntField(p.thisObject, "mCellMarginHorizontal",
-                            Math.round(CELL_MARGIN_H_DP * density));
-                    XposedHelpers.setIntField(p.thisObject, "mCellMarginVertical",
-                            Math.round(CELL_MARGIN_V_DP * density));
+                    try {
+                        XposedHelpers.setIntField(p.thisObject, "mColumns", COLUMNS);
+                        XposedBridge.log(TAG + "grid columns set");
+                    } catch (Throwable t) {
+                        XposedBridge.log(TAG + "grid columns failed: " + t);
+                    }
+                    try {
+                        float density = v.getResources().getDisplayMetrics().density;
+                        XposedHelpers.setIntField(p.thisObject, "mCellMarginHorizontal",
+                                Math.round(CELL_MARGIN_H_DP * density));
+                        XposedHelpers.setIntField(p.thisObject, "mCellMarginVertical",
+                                Math.round(CELL_MARGIN_V_DP * density));
+                        XposedBridge.log(TAG + "grid spacing set");
+                    } catch (Throwable t) {
+                        XposedBridge.log(TAG + "grid spacing failed: " + t);
+                    }
                     v.requestLayout();
                 }
             });
@@ -85,7 +93,10 @@ public class QsHook implements IXposedHookLoadPackage {
         }
     }
 
-    /** Circular background for unfixed icon tiles. Colour is a placeholder until the state colour is read. */
+    /**
+     * Circular background for unfixed icon tiles. Active tiles get white, inactive tiles
+     * get a dim fill, so the state is still visible. The colours are placeholders.
+     */
     private void hookUnfixedCircles(ClassLoader cl) {
         try {
             Class<?> unfixed = XposedHelpers.findClass(
@@ -94,10 +105,17 @@ public class QsHook implements IXposedHookLoadPackage {
                     "com.android.systemui.plugins.qs.QSTile$State", new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam p) {
-                            GradientDrawable oval = new GradientDrawable();
-                            oval.setShape(GradientDrawable.OVAL);
-                            oval.setColor(0xFFFFFFFF); // TODO: use getBackgroundColorForState(...)
-                            ((View) p.thisObject).setBackground(oval);
+                            try {
+                                Object state = p.args[0];
+                                int activeState = XposedHelpers.getIntField(state, "state");
+                                boolean active = activeState == 2; // 2 = STATE_ACTIVE in QSTile
+                                GradientDrawable oval = new GradientDrawable();
+                                oval.setShape(GradientDrawable.OVAL);
+                                oval.setColor(active ? 0xFFFFFFFF : 0x33FFFFFF);
+                                ((View) p.thisObject).setBackground(oval);
+                            } catch (Throwable t) {
+                                XposedBridge.log(TAG + "circle apply failed: " + t);
+                            }
                         }
                     });
         } catch (Throwable t) {
@@ -105,7 +123,7 @@ public class QsHook implements IXposedHookLoadPackage {
         }
     }
 
-    /** Taller brightness bar: raise mScale, then let SystemUI re-apply its scale. */
+    /** Taller brightness bar: raise mScale, then ask SystemUI to re-apply its scale. */
     private void hookBrightnessSlider(ClassLoader cl) {
         try {
             Class<?> slider = XposedHelpers.findClass(
@@ -113,8 +131,18 @@ public class QsHook implements IXposedHookLoadPackage {
             XposedHelpers.findAndHookMethod(slider, "onFinishInflate", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
-                    XposedHelpers.setFloatField(p.thisObject, "mScale", SLIDER_SCALE);
-                    XposedHelpers.callMethod(p.thisObject, "applySliderScale$1");
+                    try {
+                        XposedHelpers.setFloatField(p.thisObject, "mScale", SLIDER_SCALE);
+                        XposedBridge.log(TAG + "slider scale set");
+                    } catch (Throwable t) {
+                        XposedBridge.log(TAG + "slider scale failed: " + t);
+                    }
+                    try {
+                        XposedHelpers.callMethod(p.thisObject, "applySliderScale$1");
+                        XposedBridge.log(TAG + "slider re-applied");
+                    } catch (Throwable t) {
+                        XposedBridge.log(TAG + "slider re-apply failed: " + t);
+                    }
                 }
             });
         } catch (Throwable t) {
