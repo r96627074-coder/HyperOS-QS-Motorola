@@ -1,26 +1,32 @@
-# HyperQS LSPosed Hook (v2, untested)
+# HyperQS LSPosed Hook
 
-Scope: com.android.systemui on Android 15 (SystemUI 15 / 35).
-Hooks:
-- ModernUnfixedTileLayout.updateColumns: 4 columns, cell spacing (placeholder values)
-- QSTileViewModernUnfixedImpl.handleStateChanged: oval tile background (white placeholder)
-- BrightnessSliderView.onFinishInflate: taller bar (mScale 1.6, placeholder)
+HyperQS is an LSPosed module for `com.android.systemui`. Its runtime hooks attempt to:
 
-Top row: half width via QuickQSPanel setMaxColumns(2) (verified in bytecode).
-Not done: media card (height comes from the host measurement; target size not set).
-Tune placeholders in app/src/main/java/com/qsov/hyperhook/QsHook.java.
+- Give fixed and unfixed tile icon backgrounds circular active/inactive fills.
+- Set the unfixed tile grid to four columns with 7dp spacing on each side.
+- Set the top-row layout to two columns.
+- Keep the media carousel at 155dp high.
+- Set the brightness slider scale to 1.6 and its layout size to 70dp by 155dp.
 
-Build with GitHub Actions (no computer needed):
-1. Create a GitHub repository and upload every file in this folder.
-2. Actions tab > "Build HyperQS APK" > Run workflow.
-3. Download the HyperQS-debug-apk artifact, install it.
-4. LSPosed: enable HyperQS Hook, scope to System UI, reboot.
-Test in Magisk safe mode first.
+These are runtime candidates, not claims that every class, method, or field exists on every
+SystemUI build. `QsHook` checks members before using them and logs missing names and matching
+declared method/field candidates when the containing class is available. If the class itself
+is missing, its declared members cannot be inspected.
 
-Conflicts: do not run this with QSColorsOverlay or the HyperQS theme overlay active
-at the same time unless you have checked their overlay priorities (55, 56).
+## Reading the logs
 
-v5 changes:
-- Cell spacing set in dp (7dp each side = 14dp gap), converted at runtime with the device density.
-- Top row: 2 columns (verified QuickQSPanel setMaxColumns).
-- Still not applied: media card height (155dp target) and slider width/height (70dp x 155dp). The sizing path isn't confirmed yet.
+Filter the LSPosed log viewer for `HyperQS:`. Look for `class found`, `hook installed`,
+`applied`, `not found`, `candidate methods`, `candidate fields`, and `failed` messages.
+Size logs report the view class and its measured width and height in px before and after
+changes. A hook being installed does not guarantee its target was reached; the phone's
+SystemUI logs and Quick Settings appearance are needed to confirm runtime behavior.
+
+## Build and install
+
+GitHub Actions workflow **Build HyperQS APK** builds the debug APK. Download the
+`HyperQS-debug-apk` artifact from a successful run. Enable HyperQS in LSPosed with scope
+limited to System UI, then reboot.
+
+Test in Magisk safe mode first. If System UI crashes or the panel becomes unusable, disable
+the module before normal use. Device testing is required; this repository cannot confirm
+the target names or visual result for your phone.
