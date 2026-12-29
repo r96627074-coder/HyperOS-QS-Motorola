@@ -32,65 +32,8 @@ public class QsHook implements IXposedHookLoadPackage {
         XposedBridge.log(TAG + "loaded into System UI");
 
         ClassLoader cl = lpp.classLoader;
-        hookTileLayoutGrid(cl);
         hookUnfixedCircles(cl);
         hookBrightnessSlider(cl);
-        hookTopRow(cl);
-    }
-
-    /** Top toggles (Wi-Fi, Mobile data): two columns, so each card is half width. */
-    private void hookTopRow(ClassLoader cl) {
-        try {
-            Class<?> qqs = XposedHelpers.findClass("com.android.systemui.qs.QuickQSPanel", cl);
-            XposedHelpers.findAndHookMethod(qqs, "getOrCreateTileLayout", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam p) {
-                    try {
-                        Object layout = p.getResult();
-                        if (layout != null) {
-                            XposedHelpers.callMethod(layout, "setMaxColumns", TOP_ROW_COLUMNS);
-                            XposedBridge.log(TAG + "top row hook ran");
-                        }
-                    } catch (Throwable t) {
-                        XposedBridge.log(TAG + "top row apply failed: " + t);
-                    }
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + "top row hook failed: " + t);
-        }
-    }
-
-    /** Four-column grid plus cell spacing for the unfixed (icon) tile layout. */
-    private void hookTileLayoutGrid(ClassLoader cl) {
-        try {
-            Class<?> layout = XposedHelpers.findClass("com.android.systemui.qs.ModernUnfixedTileLayout", cl);
-            XposedHelpers.findAndHookMethod(layout, "updateColumns", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam p) {
-                    View v = (View) p.thisObject;
-                    try {
-                        XposedHelpers.setIntField(p.thisObject, "mColumns", COLUMNS);
-                        XposedBridge.log(TAG + "grid columns set");
-                    } catch (Throwable t) {
-                        XposedBridge.log(TAG + "grid columns failed: " + t);
-                    }
-                    try {
-                        float density = v.getResources().getDisplayMetrics().density;
-                        XposedHelpers.setIntField(p.thisObject, "mCellMarginHorizontal",
-                                Math.round(CELL_MARGIN_H_DP * density));
-                        XposedHelpers.setIntField(p.thisObject, "mCellMarginVertical",
-                                Math.round(CELL_MARGIN_V_DP * density));
-                        XposedBridge.log(TAG + "grid spacing set");
-                    } catch (Throwable t) {
-                        XposedBridge.log(TAG + "grid spacing failed: " + t);
-                    }
-                    v.requestLayout();
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + "grid hook failed: " + t);
-        }
     }
 
     /**
