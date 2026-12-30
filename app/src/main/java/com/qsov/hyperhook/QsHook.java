@@ -66,8 +66,7 @@ public class QsHook implements IXposedHookLoadPackage {
      */
     private void hookButtonBackground(ClassLoader cl) {
         try {
-            Class<?> btn = XposedHelpers.findClass(
-                    "com.android.systemui.animation.view.LaunchableImageView", cl);
+            Class<?> view = XposedHelpers.findClass("android.view.View", cl);
             XC_MethodHook replace = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
@@ -81,11 +80,11 @@ public class QsHook implements IXposedHookLoadPackage {
                     }
                 }
             };
-            XposedHelpers.findAndHookMethod(btn, "setBackground", Drawable.class, replace);
+            XposedHelpers.findAndHookMethod(view, "setBackground", Drawable.class, replace);
             try {
-                XposedHelpers.findAndHookMethod(btn, "setBackgroundDrawable", Drawable.class, replace);
+                XposedHelpers.findAndHookMethod(view, "setBackgroundDrawable", Drawable.class, replace);
             } catch (Throwable ignored) {
-                // Not every Android build exposes this method on the view; setBackground is enough then.
+                // Not every Android build exposes this method; setBackground is enough then.
             }
             XposedBridge.log(TAG + "background hook installed");
         } catch (Throwable t) {
@@ -122,8 +121,8 @@ public class QsHook implements IXposedHookLoadPackage {
     }
 
     private boolean isFrostTarget(View v) {
-        Resources res = v.getResources();
-        resolveIds(res);
+        if (!SYSUI.equals(v.getContext().getPackageName())) return false;
+        resolveIds(v.getResources());
         int id = v.getId();
         if (id == 0) return false;
         boolean target = (sStartId != 0 && id == sStartId) || (sEndId != 0 && id == sEndId);
