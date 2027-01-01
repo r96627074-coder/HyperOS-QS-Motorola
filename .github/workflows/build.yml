@@ -1,4 +1,4 @@
-name: Build HyperQS APK
+name: Build Unlock Motion APK
 
 on:
   push:
@@ -20,5 +20,5 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: HyperQS-debug-apk
+          name: UnlockMotion-debug-apk
           path: app/build/outputs/apk/debug/*.apk

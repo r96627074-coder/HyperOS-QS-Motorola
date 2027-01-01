@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.qsov.hyperhook">
-    <application android:label="Lock Screen Frosted Buttons" android:hasCode="true">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.qsov.unlockmotion">
+    <application android:label="Unlock Motion (Launcher)" android:hasCode="true">
         <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="Frosted glass camera and flashlight buttons on the lock screen." />
+        <meta-data android:name="xposeddescription" android:value="Home content open/close duration and curve for One UI Home launcher." />
         <meta-data android:name="xposedminversion" android:value="93" />
     </application>
 </manifest>

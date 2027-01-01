@@ -9,5 +9,5 @@ dependencyResolutionManagement {
         maven { url "https://api.xposed.info/" }
     }
 }
-rootProject.name = "HyperQSHook"
+rootProject.name = "UnlockMotion"
 include ":app"
